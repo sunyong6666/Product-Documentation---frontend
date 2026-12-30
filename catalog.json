@@ -1,0 +1,43 @@
+[
+  {
+    "id": "ai-vision",
+    "entry": "../AI-Vision-docs/docs/AIVision/index.rst",
+    "name": "AI-Vision",
+    "edition": "Basic",
+    "language": "en",
+    "cover": "images/vision.svg",
+    "groups": {
+      "04CommunicationProtocol": "通信协议",
+      "05AIFunction": "AI 功能",
+      "06SupportedDevices": "设备接入"
+    },
+    "pages": {
+      "01Introduction": ["introduction", "产品介绍"],
+      "02QuickStart": ["quick-start", "快速开始"],
+      "03ControlInterfaceDescription": ["controls", "操作界面"],
+      "01IIC": ["iic", "I²C 通信协议"],
+      "02UART": ["uart", "UART 通信协议"],
+      "03SPIKECompatibilityMode": ["spike-mode", "SPIKE 兼容模式"],
+      "01ColorRecognition": ["color", "颜色识别"],
+      "02ColorBlockTracking": ["tracking", "色块追踪"],
+      "03TagRecognition": ["tag", "标签识别"],
+      "04LineRecognition": ["line", "线条识别"],
+      "0520ClassObjectRecognition": ["objects", "20 类物体识别"],
+      "06QRCodeRecognition": ["qr-code", "二维码识别"],
+      "07FaceAttributeRecognition": ["face-attributes", "人脸属性识别"],
+      "08FaceRecognition": ["face", "人脸识别"],
+      "09DeepLearning": ["deep-learning", "深度学习"],
+      "10TrafficSignRecognition": ["traffic-sign", "交通标志识别"],
+      "11WiFiImageTransmission": ["wifi", "Wi-Fi 图传"],
+      "01ExtensionEV3": ["ev3", "LEGO EV3"],
+      "02ExtensionSPIKE": ["spike", "LEGO SPIKE"],
+      "03ExtensionArduino": ["arduino", "Arduino"],
+      "04Extension-Micro_Python": ["microbit", "micro:bit"],
+      "05Extension-ICBricks2.0": ["icbricks", "ICBricks 2.0"],
+      "07FirmwareFlashing": ["firmware", "固件烧录"]
+    },
+    "imageOverrides": {
+      "https://cdn.nlark.com/yuque/0/2025/png/50993674/1754018117578-e9ee4217-97fd-4ffd-b2db-5cc0c3660b3a.png": "img/CO1.png"
+    }
+  }
+]

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+public/manuals/
+src/generated/
+__pycache__/
+test-results/
+playwright-report/
+*.log
+
+public/offline.js
