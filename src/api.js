@@ -21,6 +21,7 @@ export async function api(path, data, method = data === undefined ? 'GET' : 'POS
   if (!res.ok) {
     const error = Error(typeof result.detail === 'string' ? result.detail : t('请检查填写内容', 'Check the form fields'))
     error.status = res.status
+    error.detail = result.detail
     throw error
   }
   return result

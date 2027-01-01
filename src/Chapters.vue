@@ -1,10 +1,9 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { ChevronDown, BookOpen, SlidersHorizontal, Zap, Cable, Cpu, Blocks, Download, FileText } from '@lucide/vue'
+import { ChevronDown } from '@lucide/vue'
+import { chapterIcon } from './chapterIcons'
 
 const props = defineProps(['nodes','page','product','depth'])
-const icons = { introduction: BookOpen, 'quick-start': Zap, controls: SlidersHorizontal, firmware: Download,
-  '通信协议': Cable, 'AI 功能': Cpu, '设备接入': Blocks }
 const expanded = ref(new Set())
 const level = computed(() => props.depth || 0)
 watch(() => props.page, page => {
@@ -23,13 +22,13 @@ function toggle(node) {
     <li v-for="node in nodes" :key="node.id || node.label">
       <template v-if="node.children">
         <button @click="toggle(node)" :aria-expanded="expanded.has(node)">
-          <component v-if="!level" :is="icons[node.label] || BookOpen" :size="17"/>
+          <component v-if="!level" :is="chapterIcon(node)" :size="17"/>
           {{ node.label }}<ChevronDown :size="15" :class="{ closed: !expanded.has(node) }"/>
         </button>
         <Chapters v-if="expanded.has(node)" :nodes="node.children" :depth="level + 1" :product="product" :page="page"/>
       </template>
       <a v-else :href="product.byId.get(node.id).path" :aria-current="node.id === page.id ? 'page' : null">
-        <component v-if="!level" :is="icons[node.id] || FileText" :size="17" />
+        <component v-if="!level" :is="chapterIcon(node)" :size="17" />
         {{ product.byId.get(node.id).label }}
       </a>
     </li>

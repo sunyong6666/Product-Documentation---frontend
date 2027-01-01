@@ -102,3 +102,15 @@
 }
 
 @media(max-width:490px){ .folder-tabs svg { display:none } .manage .folder-tabs {gap:10px} }
+
+.manage .delete-device { color:#bb3434 }
+[data-theme=dark] .manage .delete-device { color:#ff9090 }
+.manage .confirm-device { width:min(436px,calc(100vw - 36px)); padding:26px; overflow-wrap:anywhere }
+.manage .confirm-device h2 { font-size:20px; line-height:1.45 }
+.manage .confirm-device p { margin:12px 0 24px; color:var(--text) }
+.manage .confirm-device footer { justify-content:flex-end; gap:20px }
+.manage .confirm-device .primary { background:#c02e33; height:40px; color:white }
+.manage .confirm-device .primary:hover { background:#a32025 }
+
+.entry .pick-icon { display:grid; place-items:center; flex:none; width:34px; height:34px; margin-right:6px; border-radius:9px; color:var(--blue); background:var(--subtle) }
+.entry .pick-icon:hover { background:var(--selected); box-shadow:inset 0 0 0 1px var(--blue) }

@@ -1,7 +1,6 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { api, lang, t, offline, localizeHtml } from './api'
 
-export const products = shallowRef([])
 export const directory = shallowRef([])
 const articles = shallowRef(new Map())
 export const pending = ref(true)
@@ -42,7 +41,7 @@ export async function loadLibrary(full = true, device = "") {
   const version = ++generation
   failure.value = ''
   const scope = lang.value + '/' + device
-  if (full && (loaded === scope || loaded === lang.value + '/')) { pending.value = false; return true }
+  if (full && loaded === scope) { pending.value = false; return true }
   pending.value = true
   try {
     if (!full && !offline) {
@@ -50,7 +49,6 @@ export async function loadLibrary(full = true, device = "") {
       if (version !== generation) return false
       directory.value = data
       loaded = ''
-      products.value = []
       articles.value = new Map()
     } else {
       const data = offline ? await sample() : await api('catalog?lang=' + lang.value + (device ? '&device=' + encodeURIComponent(device) : ''))
@@ -63,7 +61,6 @@ export async function loadLibrary(full = true, device = "") {
           records.set(page.path, { page, product })
         }
       }
-      products.value = data
       articles.value = records
       directory.value = data.map(p => ({ id:p.id, name:p.name, cover:p.cover, path:p.pages[0].path }))
       loaded = scope
@@ -85,7 +82,6 @@ export function useRoute() {
       generation++
       loaded = ''
       articles.value = new Map()
-      products.value = []
       pending.value = false
       failure.value = ''
     } else if (!previous || previous[1] !== lang.value || !path.startsWith('#/docs/') || !loaded || previous[0]?.split('/')[2] !== path.split('/')[2]) {
@@ -104,7 +100,7 @@ export function useRoute() {
   })
 }
 
-export function useRecent() {
+export function useRecent(route) {
   const limit = 15
   const key = 'icdocs.recent'
   const paths = ref([])
@@ -115,24 +111,28 @@ export function useRecent() {
   watch(paths, () => {
     try { localStorage.setItem(key, JSON.stringify(paths.value)) } catch {}
   })
-  const items = computed(() => paths.value.map(path => articles.value.get(path)).filter(Boolean))
+  // 记录按设备展示和清空，离线示例也可能同时包含多个设备。
+  function belongsToDevice(path) {
+    return path.startsWith('#/docs/' + route.value.product.id + '/')
+  }
+  const items = computed(() => paths.value.filter(belongsToDevice).map(path => articles.value.get(path)).filter(Boolean))
   function save(path) {
     paths.value = [path, ...paths.value.filter(item => item !== path)].slice(0, limit)
   }
-  return { items, save, clear: () => { paths.value = [] } }
+  return { items, save, clear: () => { paths.value = paths.value.filter(path => !belongsToDevice(path)) } }
 }
 
 function normalize(text) {
   return text.toLowerCase().normalize('NFKC').replace(/[-\s_:：.]/g, '')
 }
 
-export function search(query) {
+export function search(query, product) {
   const term = normalize(query.trim())
   if (!term) return []
   const results = []
-  for (const { page, product } of articles.value.values()) {
+  for (const page of product.pages) {
     const titles = [page.title, page.label, page.id].map(normalize)
-    const group = [...page.parents, product.name].some(name => normalize(name).includes(term))
+    const group = page.parents.some(name => normalize(name).includes(term))
     const section = page.sections.slice(1).find(s => normalize(s.title).includes(term))
     const body = page.sections.find(s => normalize(s.text).includes(term))
     const score = titles.includes(term) ? 5 : titles.some(t => t.includes(term)) ? 4

@@ -1,10 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { ArrowUpDown } from '@lucide/vue'
-import { Plus, Folder, FileText, Pencil, Monitor, ArrowUpRight, ArrowLeft, ArrowUp, ArrowDown, Trash2, RotateCcw, Image, List } from '@lucide/vue'
+import { Plus, Folder, FileText, Pencil, Monitor, ArrowUpRight, ArrowLeft, ArrowUp, ArrowDown, Trash2, Image, List } from '@lucide/vue'
 import { api, t, lang } from './api'
+import DeviceCover from './DeviceCover.vue'
 import Pictures from './Pictures.vue'
 import Versions from './Versions.vue'
+import ChapterIconPicker from './ChapterIconPicker.vue'
+import { chapterIcon } from './chapterIcons'
 import ChoiceMenu from './ChoiceMenu.vue'
 
 const props = defineProps(['run'])
@@ -14,7 +17,30 @@ const deviceId = ref('')
 const selected = ref('')
 const form = ref(null)
 const view = ref('contents')
+const iconPicker = ref(null)
 const orderDialog = ref(null)
+const deleteDialog = ref(null)
+const deleting = ref(false)
+
+function deleteDevice() {
+  const target = device.value
+  if (!target || target.visible || deleting.value) return
+  props.run(async () => {
+    deleting.value = true
+    try {
+      await api('devices/' + target.id, { instance: target.instance, confirm: true }, 'DELETE')
+      deleteDialog.value.close()
+      data.value.devices = data.value.devices.filter(item => item.id !== target.id)
+      data.value.nodes = data.value.nodes.filter(item => item.device !== target.id)
+      draft.value = []
+      choose(data.value.devices[0]?.id || '')
+      emit('message', t('设备已删除','Device deleted'))
+    } finally {
+      deleting.value = false
+      deleteDialog.value?.close()
+    }
+  })
+}
 const draft = ref([])
 const changed = computed(() => draft.value.some((item,i) => item.id !== data.value.devices[i]?.id))
 function openOrder() {
@@ -39,7 +65,6 @@ function saveOrder() {
   })
 }
 const children = computed(() => nodes.value.filter(n=>n.parent===(selected.value || null)))
-const trash = computed(() => (data.value.trash || []).filter(n=>n.device===deviceId.value))
 function move(index, step) {
   props.run(async () => {
     const before = children.value.map(n=>n.id)
@@ -50,14 +75,26 @@ function move(index, step) {
     emit('message',t('排序已保存','Order saved'))
   })
 }
-function archive(item,restore=false) {
-  const title = label(item)
-  if (!restore && !confirm(t('将「'+title+'」及下级内容移入回收站？阅读页将同步隐藏。','Move '+title+' and all descendants to trash? This hides them from readers.'))) return
+const nodeDialog = ref(null)
+const pendingDelete = ref(null)
+async function askDelete(item) {
+  pendingDelete.value = item
+  await nextTick()
+  nodeDialog.value.showModal()
+}
+function deleteNode() {
+  const target = pendingDelete.value
+  if (!target || deleting.value) return
   props.run(async () => {
-    await api('devices/'+deviceId.value+'/trash/'+item.id+'?restore='+restore,{},'PUT')
-    await refresh()
-    if (restore) choose(deviceId.value,item.parent || '')
-    emit('message',restore ? t('已恢复','Restored') : t('已移入回收站','Moved to trash'))
+    deleting.value = true
+    try {
+      await api('devices/'+target.device+'/nodes/'+target.id, {confirm:true, parent:target.parent}, 'DELETE')
+      await refresh()
+      emit('message',t('已永久删除','Permanently deleted'))
+    } finally {
+      deleting.value = false
+      nodeDialog.value?.close()
+    }
   })
 }
 const device = computed(() => data.value.devices.find(d => d.id === deviceId.value))
@@ -154,7 +191,7 @@ onMounted(() => props.run(refresh))
           <button @click="choose(deviceId)" :aria-pressed="!selected && !form"><Monitor :size="16"/>{{ label(device) }}</button>
           <button v-for="item in tree" :key="item.id" :style="{paddingLeft:22+item.path.length*16+'px'}"
             @click="choose(deviceId,item.id)" :aria-pressed="selected===item.id && !form">
-            <component :is="item.kind==='folder'?Folder:FileText" :size="16"/>{{ label(item) }}
+            <component :is="item.parent ? (item.kind==='folder'?Folder:FileText) : chapterIcon(item)" :size="16"/>{{ label(item) }}
             <small v-if="item.kind==='article'">{{ item.has_zh ? 'EN · 中' : item.has_en ? 'EN' : '—' }}</small>
           </button>
         </nav>
@@ -191,35 +228,59 @@ onMounted(() => props.run(refresh))
           <small>{{ nodes.filter(n=>n.has_en).length }} {{ t('篇英文','English') }} · {{ nodes.filter(n=>n.has_zh).length }} {{ t('篇中文','Chinese') }}</small>
           <div class="row">
             <a v-if="device.visible && tree.some(n=>n.has_en)" :href="'#/docs/'+deviceId+'/'+tree.find(n=>n.has_en).id" class="action">{{ t('打开阅读页','Read manual') }}<ArrowUpRight :size="15"/></a>
+            <button v-if="!device.visible" class="action delete-device" @click="deleteDialog.showModal()">
+              <Trash2 :size="15"/>{{ t('删除设备','Delete device') }}
+            </button>
             <button :class="device.visible ? 'secondary':'primary'" @click="visibility">{{ device.visible ? t('下架设备','Hide device') : t('公开设备','List device') }}</button>
           </div>
         </div>
+        <dialog ref="nodeDialog" class="confirm-device" role="alertdialog" aria-labelledby="remove-title"
+          aria-describedby="remove-details" @cancel="deleting && $event.preventDefault()" @close="pendingDelete=null">
+          <template v-if="pendingDelete">
+            <h2 id="remove-title">{{ t('删除'+names[pendingDelete.kind]+'「'+label(pendingDelete)+'」？','Delete “'+label(pendingDelete)+'”?') }}</h2>
+            <p id="remove-details">{{ pendingDelete.kind==='folder'
+              ? t('此目录及所有子目录、文章、历史版本和配图将被永久删除。此操作无法撤销。','This permanently deletes this folder, subfolders, articles, revisions and images. This cannot be undone.')
+              : t('这篇文章的中英文正文及所有历史版本将被永久删除。所在目录的共享图片会保留。此操作无法撤销。','This permanently deletes both languages and all revisions. Shared folder images are kept. This cannot be undone.') }}</p>
+            <footer class="row">
+              <button autofocus :disabled="deleting" @click="nodeDialog.close()">{{ t('取消','Cancel') }}</button>
+              <button class="primary" :disabled="deleting" @click="deleteNode">{{ deleting ? t('正在删除…','Deleting…') : t('确认删除','Confirm deletion') }}</button>
+            </footer>
+          </template>
+        </dialog>
+        <dialog v-if="!node && !device.visible" ref="deleteDialog" class="confirm-device" role="alertdialog"
+          aria-labelledby="delete-title" aria-describedby="delete-details" @cancel="deleting && $event.preventDefault()">
+          <h2 id="delete-title">{{ t('删除设备「'+label(device)+'」？','Delete “'+label(device)+'”?') }}</h2>
+          <p id="delete-details">{{ t('该设备的所有目录、中英文文档、历史版本、图片及首页封面都会被永久删除。此操作无法撤销。','All folders, documents in both languages, revisions, images and cover for this device will be permanently deleted. This cannot be undone.') }}</p>
+          <footer class="row">
+            <button autofocus @click="deleteDialog.close()">{{ t('取消','Cancel') }}</button>
+            <button class="primary" @click="deleteDevice">{{ deleting ? t('正在删除…','Deleting…') : t('确认删除','Confirm deletion') }}</button>
+          </footer>
+        </dialog>
         <nav class="row folder-tabs">
           <button class="action" :aria-pressed="view==='contents'" @click="view='contents'"><List :size="16"/>{{ t('目录内容','Contents') }}</button>
           <button class="action" :aria-pressed="view==='images'" @click="view='images'"><Image :size="16"/>{{ t('图片 img','Images') }}</button>
-          <button v-if="!node" class="action" :aria-pressed="view==='trash'" @click="view='trash'"><Trash2 :size="15"/>{{ t('回收站','Trash') }} ({{ trash.length }})</button>
+          <button v-if="!node" class="action" :aria-pressed="view==='cover'" @click="view='cover'"><Monitor :size="16"/>{{ t('首页封面','Home cover') }}</button>
         </nav>
         <Pictures v-if="view==='images'" :device="deviceId" :parent="selected" :run="run" @message="emit('message',$event)"/>
-        <div v-else-if="view==='trash'">
-          <p v-if="!trash.length" class="blank">{{ t('回收站为空','Trash is empty') }}</p>
-          <div class="row between entry" v-for="item in trash" :key="item.id">
-            <strong>{{ label(item) }}</strong>
-            <small>{{ item.actor }} · {{ new Date(item.created.replace(' ','T')+'Z').toLocaleDateString() }}</small>
-            <button class="action" @click="archive(item,true)"><RotateCcw :size="16"/>{{ t('恢复','Restore') }}</button>
-          </div>
-        </div>
+        <DeviceCover v-else-if="view==='cover'" :key="device.id" :device="device" :run="run"
+          @saved="device.cover=$event" @message="emit('message',$event)" />
         <template v-else>
           <div class="row between">
-            <small>{{ children.length }} {{ t('项','items') }}</small>
+            <small>{{ children.length }} {{ t('项','items') }}<span v-if="!node && children.length"> · {{ t('点击左侧图标更换','Click an icon to change it') }}</span></small>
             <div class="row">
               <button class="action" @click="create('folder')"><Plus :size="15"/>{{ t('新建目录','New folder') }}</button>
               <button class="action primary" @click="create('article')"><Plus :size="15"/>{{ t('新建文章','New article') }}</button>
             </div>
           </div>
+          <ChapterIconPicker v-if="!node" ref="iconPicker" :run="run" @message="emit('message',$event)"/>
           <div class="entries">
             <div class="entry" v-for="(item,i) in children" :key="item.id">
+              <button v-if="!node" class="pick-icon" :aria-label="t('选择图标 ','Choose icon ')+label(item)"
+                :title="t('选择图标','Choose icon')" @click="iconPicker.open(item)">
+                <component :is="chapterIcon(item)" :size="18"/>
+              </button>
               <button class="entry-title" @click="choose(deviceId,item.id)">
-                <component :is="item.kind==='folder'?Folder:FileText" :size="18"/>
+                <component v-if="node" :is="item.kind==='folder'?Folder:FileText" :size="18"/>
                 <span>{{ label(item) }}
                   <small v-if="item.kind==='folder'">{{ nodes.filter(n=>n.parent===item.id).length }} {{ t('项','items') }}</small>
                   <small v-else>{{ item.has_zh ? t('英文 · 中文','EN · ZH') : item.has_en ? t('英文','EN') : t('未发布','Unpublished') }}</small>
@@ -228,13 +289,16 @@ onMounted(() => props.run(refresh))
               <button class="icon" :disabled="i===0" :aria-label="t('上移 ','Move up ')+label(item)" :title="t('上移','Move up')" @click="move(i,-1)"><ArrowUp :size="16"/></button>
               <button class="icon" :disabled="i===children.length-1" :aria-label="t('下移 ','Move down ')+label(item)" :title="t('下移','Move down')" @click="move(i,1)"><ArrowDown :size="16"/></button>
               <button class="icon" :aria-label="t('编辑 ','Edit ')+label(item)" :title="t('编辑或移动','Edit or move')" @click="create(item.kind,item)"><Pencil :size="15"/></button>
-              <button class="icon danger" :aria-label="t('移入回收站 ','Trash ')+label(item)" :title="t('移入回收站','Move to trash')" @click="archive(item)"><Trash2 :size="15"/></button>
+              <button class="icon danger" :aria-label="t('删除 ','Delete ')+label(item)" :title="t('删除','Delete')" @click="askDelete(item)"><Trash2 :size="15"/></button>
             </div>
             <p class="blank" v-if="!children.length">{{ t('此目录为空，可新建目录或文章。','Create a folder or article to get started.') }}</p>
           </div>
           <small v-if="!device.visible">{{ t('发布至少一篇英文文章后，可在设备根目录公开设备。','Publish one English article, then list this device from its root.') }}</small>
         </template>
       </template>
+    </section>
+    <section v-else-if="!data.devices.length" class="panel blank">
+      {{ t('暂无设备，点击「创建设备」开始添加。','No devices yet. Select New device to get started.') }}
     </section>
   </div>
 </template>

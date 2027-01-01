@@ -12,11 +12,11 @@ import LibraryDialog from './LibraryDialog.vue'
 
 function retry() {
   if (route.value.manage) location.hash = "#/"
-  else loadLibrary(!route.value.home)
+  else loadLibrary(!route.value.home, location.hash.split('/')[2])
 }
 const route = useRoute()
 const dark = ref(document.documentElement.dataset.theme === 'dark')
-const recent = useRecent()
+const recent = useRecent(route)
 const searchOpen = ref(false)
 const picture = ref(null)
 const enlarged = ref(false)
@@ -50,12 +50,11 @@ async function toggleZoom() {
   stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2
   stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2
 }
-async function openSearch() {
-  if (route.value.manage || picture.value.open) return
-  if (await loadLibrary()) searchOpen.value = true
+function openSearch() {
+  if (route.value.product && !pending.value && !failure.value && !picture.value.open) searchOpen.value = true
 }
 function keydown(event) {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+  if (route.value.product && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     openSearch()
   }
@@ -78,10 +77,10 @@ watch(route, () => {
 
 <template>
   <header class="topbar">
-    <div class="bar-inner" :class="{ wide: !route.home }">
+    <div class="bar-inner">
       <a class="brand" href="#/" :aria-label="t('ICreateRobot 文档中心首页','ICreateRobot Docs home')">
-        <img src="/images/mark.svg" alt="" width="34" height="34">
-        <strong>ICreateRobot</strong><span>{{ t('文档中心','Docs') }}</span>
+        <img :src="'./images/logo.png'" alt="ICreateRobot" width="2118" height="349">
+        <span>{{ t('文档中心','Docs') }}</span>
       </a>
       <div class="actions">
         <ChoiceMenu compact v-model="lang" label="语言 / Language"
@@ -107,7 +106,7 @@ watch(route, () => {
     <p>{{ t('链接可能已变更，可从设备目录重新选择文档。','Choose a document from the device directory.') }}</p>
     <a href="#/" class="primary"><ArrowLeft :size="18" />{{ t('返回设备目录','Back to devices') }}</a>
   </main>
-  <LibraryDialog v-if="searchOpen" :recent="recent.items.value" @close="searchOpen = false" @clear="recent.clear" />
+  <LibraryDialog v-if="searchOpen && route.product" :product="route.product" :recent="recent.items.value" @close="searchOpen = false" @clear="recent.clear" />
   <dialog ref="picture" class="lightbox" :aria-label="t('图片预览','Image preview')" @click.self="picture.close()">
     <div class="stage" :class="{ enlarged }" @click.self="picture.close()">
       <img alt="" referrerpolicy="no-referrer" @click="toggleZoom">

@@ -2,18 +2,22 @@
 import { computed, onMounted, ref, watch, nextTick } from 'vue'
 import { FileText, Search, X, ChevronRight, Trash2 } from '@lucide/vue'
 import { t } from './api'
-import { search, products } from './library'
+import { search } from './library'
 
-const props = defineProps(['recent'])
+const props = defineProps(['recent', 'product'])
 const emit = defineEmits(['close','clear'])
 const dialog = ref(null)
+const input = ref(null)
 const term = ref('')
 const active = ref(0)
 const results = computed(() => {
-  if (term.value.trim()) return search(term.value)
-  if (props.recent.length) return props.recent
-  return products.value.flatMap(product => product.pages.slice(0, 3).map(page => ({ product, page }))).slice(0, 6)
+  if (term.value.trim()) return search(term.value, props.product)
+  return props.recent
 })
+function clearHistory() {
+  emit('clear')
+  input.value.focus()
+}
 function link(result) {
   return result.page.path + (result.section ? '/' + encodeURIComponent(result.section.id) : '')
 }
@@ -36,14 +40,14 @@ watch([term, () => props.recent], () => { active.value = 0; dialog.value.querySe
     <div>
       <header>
         <Search :size="21" />
-        <input type="search" :aria-label="t('搜索文档','Search docs')" v-model="term" :placeholder="t('搜索设备、章节或正文','Search devices, chapters or text')" autofocus
+        <input ref="input" type="search" :aria-label="t('搜索文档','Search docs')" v-model="term" :placeholder="t('搜索 ' + product.name + ' 的文档', 'Search ' + product.name + ' docs')" autofocus
           @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="openSelected">
         <button :aria-label="t('关闭','Close')" class="icon" @click="emit('close')"><X :size="21"/></button>
       </header>
-      <div class="results">
+      <div v-show="results.length || term.trim()" class="results">
         <small v-if="results.length">
-          {{ term.trim() ? t('找到 ' + results.length + ' 篇文档',results.length + ' results') : recent.length ? t('最近阅读','Recently viewed') : t('常用文档','Suggested articles') }}
-          <button class="clear" v-if="!term.trim() && recent.length" @click="emit('clear')"><Trash2 :size="14"/>{{ t('清空记录','Clear history') }}</button>
+          {{ term.trim() ? t('找到 ' + results.length + ' 篇文档',results.length + ' results') : t('最近阅读','Recently viewed') }}
+          <button class="clear" v-if="!term.trim()" @click="clearHistory"><Trash2 :size="14"/>{{ t('清空记录','Clear history') }}</button>
         </small>
         <div class="result" v-for="(result, i) in results" :key="result.page.path"
           :class="{ selected: active === i }" @mousemove="active = i">
@@ -56,13 +60,13 @@ watch([term, () => props.recent], () => { active.value = 0; dialog.value.querySe
             <ChevronRight :size="16"/>
           </a>
         </div>
-        <div v-if="!results.length" class="empty">
+        <div v-if="term.trim() && !results.length" class="empty">
           <Search :size="34"/>
           <h3>{{ t('未找到匹配的文档','No documents found') }}</h3>
-          <p>{{ t('试试「颜色识别」、Arduino 或 UART','Try Color Recognition, Arduino or UART') }}</p>
+          <p>{{ t('仅搜索 ' + product.name + ' 的文档，请尝试其他关键词。', 'Searching only ' + product.name + ' docs. Try another keyword.') }}</p>
         </div>
       </div>
-      <footer>↑ ↓ {{t('选择','Select')}} <span>Enter {{t('打开','Open')}}</span> Esc {{t('关闭','Close')}}</footer>
+      <footer v-if="results.length">↑ ↓ {{t('选择','Select')}} <span>Enter {{t('打开','Open')}}</span> Esc {{t('关闭','Close')}}</footer>
     </div>
   </dialog>
 </template>
